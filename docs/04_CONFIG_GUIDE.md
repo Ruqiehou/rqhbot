@@ -108,7 +108,7 @@ config_manager.set("settings.debug", True)
 
 # 便捷方法（均自动保存）
 config_manager.set_bot_uin("123456789")
-config_manager.set_root("2654278608")
+config_manager.set_root("123456789")
 config_manager.set_ws_uri("ws://localhost:3002")
 config_manager.set_ws_token("your_token")
 config_manager.set_webui_uri("http://localhost:6098")
