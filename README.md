@@ -15,6 +15,8 @@
 
 </div>
 
+> 📦 **对外发布版（release，已去敏）** · 开发主仓为 `rqhbot-dev`；本仓不含真实账号、令牌与运行时数据
+
 ---
 
 ## 三层结构
@@ -160,14 +162,29 @@ run.py
 
 ### Backend Adapters
 
-Pick a backend via the top-level `adapter` field. Both speak OneBot 11 forward WebSocket and differ only in default port and auto-start support.
+Pick a backend via the top-level `adapter` field. All backends speak OneBot 11 forward WebSocket and share the same config keys (`ws_uri` / `ws_token` / `bot_uin` / `root` / `webui_uri` / `webui_token`).
 
-| Backend | Config section | Default URL | Auto-start |
-|---------|----------------|-------------|------------|
-| NapCat | `napcat` | `ws://localhost:3002` | Yes |
-| SnowLuma | `snowluma` | `ws://localhost:3001` | No |
+| Backend | Config section | Default URL | Multi-instance | WebUI |
+|---------|----------------|-------------|----------------|-------|
+| Generic OneBot 11 (default) | `onebot` | `ws://localhost:3000` | — | — |
+| NapCat | `napcat` | `ws://localhost:3002` | — | Yes |
+| SnowLuma | `snowluma` | `ws://localhost:3001` | Yes | Yes |
 
-SnowLuma supports multi-instance config via `instances`, switchable with `config_manager.adapter.select_instance()`.
+```yaml
+adapter: "snowluma"                 # onebot / napcat / snowluma
+onebot:                             # shared defaults usable by any backend
+  ws_uri: "ws://127.0.0.1:3000"
+napcat:
+  ws_uri: "ws://127.0.0.1:3002"
+  ws_token: ""
+snowluma:
+  ws_uri: "ws://127.0.0.1:3001"
+  ws_token: ""
+```
+
+- Legacy keys `ws_url` / `access_token` are still read and migrate to `ws_uri` / `ws_token` on load
+- Priority: explicit args > `config.yaml` (current backend) > `ONEBOT_WS_URL` / `ONEBOT_ACCESS_TOKEN` (legacy `NAPCAT_*` fallback) > backend default
+- SnowLuma supports multi-instance config via `instances`, switchable with `config_manager.adapter.select_instance()`
 
 ### 21 Plugins
 

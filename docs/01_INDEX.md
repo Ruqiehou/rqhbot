@@ -1,6 +1,8 @@
 # RqhBot 文档导航
 
-基于 NapCat OneBot11 协议的 Python QQ 机器人 SDK。
+基于 OneBot 11 协议的 Python QQ 机器人 SDK（内置 onebot / NapCat / SnowLuma 后端）。
+
+> 📦 本仓为**对外发布版（release，已去敏）**；开发主仓为 `rqhbot-dev`。
 
 ## ⚡ 快速开始
 
