@@ -5,7 +5,13 @@ RqhBot SDK —— 配置模块
 
 from __future__ import annotations
 
-from sdk.adapter import BACKENDS, DEFAULT_BACKEND, BackendSpec, get_backend
+from sdk.adapter import (
+    BACKENDS,
+    DEFAULT_BACKEND,
+    GENERIC_BACKEND,
+    BackendSpec,
+    get_backend,
+)
 
 from .config import (
     Config,
@@ -16,13 +22,14 @@ from .config import (
 )
 
 __all__: list[str] = [
-    "BACKENDS",
-    "DEFAULT_BACKEND",
-    "BackendSpec",
     "Config",
     "ConfigManager",
     "config_manager",
-    "get_backend",
-    "get_logger",
     "setup_logging",
+    "get_logger",
+    "BackendSpec",
+    "BACKENDS",
+    "DEFAULT_BACKEND",
+    "GENERIC_BACKEND",
+    "get_backend",
 ]

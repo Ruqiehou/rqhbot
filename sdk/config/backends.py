@@ -6,11 +6,18 @@ OneBot 后端注册表（兼容垫片）
 
 from __future__ import annotations
 
-from sdk.adapter.backends import BACKENDS, DEFAULT_BACKEND, BackendSpec, get_backend
+from sdk.adapter.backends import (
+    BACKENDS,
+    DEFAULT_BACKEND,
+    GENERIC_BACKEND,
+    BackendSpec,
+    get_backend,
+)
 
 __all__: list[str] = [
+    "BackendSpec",
     "BACKENDS",
     "DEFAULT_BACKEND",
-    "BackendSpec",
+    "GENERIC_BACKEND",
     "get_backend",
 ]

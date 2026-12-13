@@ -5,27 +5,32 @@ YAML 配置管理、环境变量加载与日志系统，全部采用强类型声
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import logging.handlers
 import os
 from pathlib import Path
-from typing import Any, TypeAlias
+from typing import Any, Dict, Optional, TypeAlias
 
 import yaml
 from dotenv import load_dotenv
 
-from sdk.adapter import AdapterResolver
+from sdk.adapter import BACKENDS, AdapterResolver
 
 # 日志器
 logger = logging.getLogger(__name__)
 
-# 加载环境变量
-_env_path: Path = Path(__file__).parent.parent / ".env"
+# 加载环境变量（项目根目录 .env：sdk/config/config.py → 上三级）
+_env_path: Path = Path(__file__).parent.parent.parent / ".env"
 load_dotenv(_env_path)
 
 # ---- 类型别名 ----
-YamlConfig: TypeAlias = dict[str, Any]
+YamlConfig: TypeAlias = Dict[str, Any]
+
+# ---- 旧版配置键 → 统一键名 ----
+LEGACY_KEY_ALIASES: Dict[str, str] = {
+    "ws_url": "ws_uri",
+    "access_token": "ws_token",
+}
 
 
 class ConfigError(RuntimeError):
@@ -68,7 +73,7 @@ class ConfigManager:
             return
 
         try:
-            with open(self.config_path, encoding="utf-8") as f:
+            with open(self.config_path, "r", encoding="utf-8") as f:
                 loaded: Any = yaml.safe_load(f)
         except Exception as e:
             self.config = {}
@@ -93,6 +98,51 @@ class ConfigManager:
                 self.config_path,
                 type(loaded).__name__,
             )
+            return
+
+        self._migrate_legacy_keys()
+
+    def _migrate_legacy_keys(self) -> None:
+        """把旧版后端配置键就地迁移为统一键名（仅在内存中改写）
+
+        - 各后端配置段：``ws_url`` → ``ws_uri``、``access_token`` → ``ws_token``
+        - 各后端多实例列表：同样的两份键名
+
+        迁移不会立即落盘，下一次 ``save()`` 时写入统一键名。
+        """
+        renamed: list[str] = []
+        for spec in BACKENDS.values():
+            section: Any = self.config.get(spec.config_section)
+            if not isinstance(section, dict):
+                continue
+            renamed.extend(
+                self._rename_keys(section, spec.config_section)
+            )
+            for index, instance in enumerate(section.get("instances") or []):
+                if isinstance(instance, dict):
+                    renamed.extend(
+                        self._rename_keys(
+                            instance,
+                            f"{spec.config_section}.instances[{index}]",
+                        )
+                    )
+        if renamed:
+            logger.info(
+                "[配置] 已迁移旧配置键为统一键名（保存后生效）: %s",
+                ", ".join(renamed),
+            )
+
+    @staticmethod
+    def _rename_keys(target: Dict[str, Any], path: str) -> list[str]:
+        """把 ``target`` 内的旧键名替换为统一键名，返回迁移记录"""
+        renamed: list[str] = []
+        for old_key, new_key in LEGACY_KEY_ALIASES.items():
+            if old_key in target:
+                if new_key not in target:
+                    target[new_key] = target[old_key]
+                    renamed.append(f"{path}.{old_key} → {new_key}")
+                del target[old_key]
+        return renamed
 
     def _save_config(self) -> None:
         """保存配置文件（原子写入）
@@ -145,7 +195,7 @@ class ConfigManager:
         """获取配置值（支持点号分隔路径）
 
         Args:
-            key: 配置键，如 'napcat.ws_url'
+            key: 配置键，如 'onebot.ws_uri'
             default: 默认值
 
         Returns:
@@ -165,8 +215,8 @@ class ConfigManager:
     def set(self, key: str, value: Any) -> None:
         """设置配置值（支持点号分隔路径）
 
-        路径中间若已存在的值不是映射（手写配置里常见的 ``napcat:``，即 null，
-        或 ``napcat: "ws://x"`` 这类标量），会用新的空映射替换它并记录警告，
+        路径中间若已存在的值不是映射（手写配置里常见的 ``onebot:``，即 null，
+        或 ``onebot: "ws://x"`` 这类标量），会用新的空映射替换它并记录警告，
         保证写入行为可预测，而不是抛出裸 ``TypeError``。
 
         Args:
@@ -174,7 +224,7 @@ class ConfigManager:
             value: 配置值
         """
         keys: list[str] = key.split(".")
-        current: dict[str, Any] = self.config
+        current: Dict[str, Any] = self.config
 
         for index, k in enumerate(keys[:-1]):
             child: Any = current.get(k)
@@ -247,23 +297,53 @@ class ConfigManager:
         """
         return self.adapter.ws_token()
 
-    def get_snowluma_instances(self) -> list[dict]:
-        """获取所有 SnowLuma 实例配置列表"""
+    def get_bot_uin(self) -> str:
+        """按当前后端读取机器人 QQ 号，缺省为空串"""
+        return self.adapter.bot_uin()
+
+    def get_root(self) -> str:
+        """按当前后端读取管理员 QQ 号，缺省为空串"""
+        return self.adapter.root()
+
+    def get_webui_uri(self) -> str:
+        """按当前后端读取 WebUI 地址，缺省为空串"""
+        return self.adapter.webui_uri()
+
+    def get_webui_token(self) -> str:
+        """按当前后端读取 WebUI 令牌，缺省为空串"""
+        return self.adapter.webui_token()
+
+    def get_instances(self) -> list[dict]:
+        """获取当前后端的多实例配置列表"""
         return self.adapter.instances()
 
-    def get_active_snowluma_index(self) -> int:
-        """获取当前激活的 SnowLuma 实例索引"""
+    def get_active_instance_index(self) -> int:
+        """获取当前激活的实例索引"""
         return self.adapter.active_index()
 
-    def set_active_snowluma(self, index: int) -> None:
-        """设置当前激活的 SnowLuma 实例索引并保存"""
+    def set_active_instance(self, index: int) -> None:
+        """设置当前激活的实例索引并保存"""
         self.adapter.set_active(index)
         self._save_config()
+
+    # ---- 向后兼容：早期版本仅 SnowLuma 支持多实例，方法名带前缀 ----
+
+    def get_snowluma_instances(self) -> list[dict]:
+        """（兼容别名）获取当前后端的多实例配置列表，请改用 get_instances()"""
+        return self.get_instances()
+
+    def get_active_snowluma_index(self) -> int:
+        """（兼容别名）获取当前激活的实例索引，请改用 get_active_instance_index()"""
+        return self.get_active_instance_index()
+
+    def set_active_snowluma(self, index: int) -> None:
+        """（兼容别名）设置当前激活的实例索引，请改用 set_active_instance()"""
+        self.set_active_instance(index)
 
     # ==================== API 超时配置 ====================
 
     @staticmethod
-    def _coerce_timeout(raw: Any) -> float | None:
+    def _coerce_timeout(raw: Any) -> Optional[float]:
         """把配置值转为正数超时秒数，非法值返回 None
 
         支持 int/float 及数字字符串；非正数或无法转换的值会记警告并忽略。
@@ -305,39 +385,47 @@ class ConfigManager:
         if isinstance(base, dict):
             raw = base.get(action, base.get("default"))
 
-        value: float | None = self._coerce_timeout(raw)
+        value: Optional[float] = self._coerce_timeout(raw)
         return value if value is not None else default
 
-    # ==================== NapCat 配置 ====================
+    # ==================== 后端连接配置（按当前 adapter 写入对应配置段） ====================
 
     def set_bot_uin(self, bot_uin: str) -> None:
-        """设置机器人 QQ 号"""
-        self.set("napcat.bot_uin", bot_uin)
+        """设置机器人 QQ 号（写入当前后端的配置段）"""
+        self.adapter.set_bot_uin(bot_uin)
         self._save_config()
 
     def set_root(self, root: str) -> None:
-        """设置根账号"""
-        self.set("napcat.root", root)
+        """设置管理员 QQ 号（写入当前后端的配置段）"""
+        self.adapter.set_root(root)
         self._save_config()
 
     def set_ws_uri(self, ws_uri: str) -> None:
-        """设置 WebSocket URI"""
-        self.set("napcat.ws_url", ws_uri)
+        """设置 WebSocket 地址（写入当前后端的配置段）"""
+        self.adapter.set_ws_uri(ws_uri)
         self._save_config()
 
     def set_ws_token(self, ws_token: str) -> None:
-        """设置 WebSocket Token"""
-        self.set("napcat.access_token", ws_token)
+        """设置 WebSocket Token（写入当前后端的配置段）"""
+        self.adapter.set_ws_token(ws_token)
         self._save_config()
 
     def set_webui_uri(self, webui_uri: str) -> None:
-        """设置 WebUI URI"""
-        self.set("napcat.webui_uri", webui_uri)
+        """设置 WebUI 地址（写入当前后端的配置段）
+
+        Raises:
+            ValueError: 当前后端不支持 WebUI。
+        """
+        self.adapter.set_webui_uri(webui_uri)
         self._save_config()
 
     def set_webui_token(self, webui_token: str) -> None:
-        """设置 WebUI Token"""
-        self.set("napcat.webui_token", webui_token)
+        """设置 WebUI Token（写入当前后端的配置段）
+
+        Raises:
+            ValueError: 当前后端不支持 WebUI。
+        """
+        self.adapter.set_webui_token(webui_token)
         self._save_config()
 
     # ==================== Bot 配置 ====================
@@ -378,16 +466,32 @@ config_manager: ConfigManager = ConfigManager()
 
 # ==================== 环境变量配置类 ====================
 
+def _env_first(name: str, *legacy: str, default: str = "") -> str:
+    """读取环境变量，未设置时依次回退到旧变量名，最后回落到 ``default``"""
+    for key in (name, *legacy):
+        value: Optional[str] = os.getenv(key)
+        if value:
+            return value
+    return default
+
+
 class Config:
-    """环境变量配置类（兼容旧版）
+    """环境变量配置类（与后端无关，统一使用 ONEBOT_* 变量名）
 
     环境变量只在类定义时读取一次，提升性能。
     支持通过 reload_env() 热更新配置。
+
+    连接类变量的旧名 ``NAPCAT_WS_URL`` / ``NAPCAT_ACCESS_TOKEN`` 仍作为回退读取，
+    以便从仅支持 NapCat 的旧版本平滑升级。
     """
 
     # 适配器连接配置（未设置时回落到所选后端的默认地址）
-    NAPCAT_WS_URL: str = os.getenv("NAPCAT_WS_URL", "")
-    NAPCAT_ACCESS_TOKEN: str = os.getenv("NAPCAT_ACCESS_TOKEN", "")
+    ONEBOT_WS_URL: str = _env_first("ONEBOT_WS_URL", "NAPCAT_WS_URL")
+    ONEBOT_ACCESS_TOKEN: str = _env_first("ONEBOT_ACCESS_TOKEN", "NAPCAT_ACCESS_TOKEN")
+
+    # 兼容旧名（只读镜像，值始终等于对应的 ONEBOT_* 变量）
+    NAPCAT_WS_URL: str = ONEBOT_WS_URL
+    NAPCAT_ACCESS_TOKEN: str = ONEBOT_ACCESS_TOKEN
 
     # 日志配置
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
@@ -400,7 +504,7 @@ class Config:
     BOT_DEBUG: bool = os.getenv("BOT_DEBUG", "false").lower() == "true"
 
     @classmethod
-    def reload_env(cls, env_file: str | None = None) -> None:
+    def reload_env(cls, env_file: Optional[str] = None) -> None:
         """重新加载环境变量（热更新用）
 
         Args:
@@ -409,10 +513,17 @@ class Config:
         if env_file:
             load_dotenv(env_file, override=True)
         else:
-            load_dotenv(Path(__file__).parent.parent / ".env", override=True)
+            load_dotenv(Path(__file__).parent.parent.parent / ".env", override=True)
         # 更新类属性
-        cls.NAPCAT_WS_URL = os.getenv("NAPCAT_WS_URL", cls.NAPCAT_WS_URL)
-        cls.NAPCAT_ACCESS_TOKEN = os.getenv("NAPCAT_ACCESS_TOKEN", cls.NAPCAT_ACCESS_TOKEN)
+        cls.ONEBOT_WS_URL = _env_first(
+            "ONEBOT_WS_URL", "NAPCAT_WS_URL", default=cls.ONEBOT_WS_URL
+        )
+        cls.ONEBOT_ACCESS_TOKEN = _env_first(
+            "ONEBOT_ACCESS_TOKEN", "NAPCAT_ACCESS_TOKEN", default=cls.ONEBOT_ACCESS_TOKEN
+        )
+        # 旧名镜像保持同步，避免历史代码读到过期值
+        cls.NAPCAT_WS_URL = cls.ONEBOT_WS_URL
+        cls.NAPCAT_ACCESS_TOKEN = cls.ONEBOT_ACCESS_TOKEN
         cls.LOG_LEVEL = os.getenv("LOG_LEVEL", cls.LOG_LEVEL)
         cls.LOG_DIR = os.getenv("LOG_DIR", cls.LOG_DIR)
         cls.BOT_DEBUG = os.getenv("BOT_DEBUG", str(cls.BOT_DEBUG)).lower() == "true"
@@ -451,9 +562,9 @@ _logging_setup_done: bool = False
 
 
 def setup_logging(
-    log_level: str | None = None,
-    log_dir: str | None = None,
-    log_file: str | None = None,
+    log_level: Optional[str] = None,
+    log_dir: Optional[str] = None,
+    log_file: Optional[str] = None,
     backup_count: int = 30,
     force: bool = False,
 ) -> None:
@@ -478,8 +589,10 @@ def setup_logging(
     # force 重建前先关闭旧处理器，避免文件句柄泄漏（Windows 下尤其明显）
     for handler in list(root.handlers):
         root.removeHandler(handler)
-        with contextlib.suppress(Exception):
+        try:
             handler.close()
+        except Exception:
+            pass
 
     _logging_setup_done = True
 

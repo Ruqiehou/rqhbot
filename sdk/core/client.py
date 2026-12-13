@@ -31,12 +31,12 @@ Decorator = Callable[[EventHandler], EventHandler]
 
 
 class OneBotClient(TransportMixin, APIMixin, IClient):
-    """OneBot 11 客户端 —— 支持 NapCat / SnowLuma 后端，实现 IClient Protocol
+    """OneBot 11 客户端 —— 支持任意 OneBot 11 后端（通用 onebot / NapCat / SnowLuma）
 
     Args:
         ws_url: WebSocket 地址，缺省取 ``settings.ws_url`` 或后端默认值
         access_token: 访问令牌，缺省取 ``settings.access_token``
-        backend: 后端名称（napcat / snowluma）
+        backend: 后端名称（onebot / napcat / snowluma，或自行注册的后端）
         settings: 运行参数快照；None 时只从环境变量读取
             （需要读取 config.yaml 请传入 ``ClientSettings.from_config(config)``）
     """
@@ -48,8 +48,9 @@ class OneBotClient(TransportMixin, APIMixin, IClient):
         backend: str | None = None,
         settings: ClientSettings | None = None,
     ) -> None:
-        self.backend: BackendSpec = get_backend(backend)
         self.settings: ClientSettings = settings or ClientSettings.from_env()
+        # 后端解析顺序：显式参数 > settings（来自 config.yaml 的 adapter）> 默认后端
+        self.backend: BackendSpec = get_backend(backend or self.settings.backend or None)
         raw_url: str = ws_url or self.settings.ws_url or self.backend.default_ws_uri
         self.ws_url: str = raw_url
         self.access_token: str = (

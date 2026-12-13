@@ -22,12 +22,18 @@ class TestConfigManager:
         assert manager.config == {}
 
     def test_get_nested_key(self, tmp_path: Path) -> None:
-        """测试获取嵌套键值"""
+        """测试获取嵌套键值（旧键 ws_url 在加载时迁移为统一键 ws_uri）"""
         config_file = tmp_path / "test.yaml"
-        config_file.write_text("napcat:\n  ws_url: ws://test:3001\n", encoding="utf-8")
+        config_file.write_text(
+            "adapter: napcat\nnapcat:\n  ws_url: ws://test:3001\n",
+            encoding="utf-8",
+        )
 
         manager = ConfigManager(str(config_file))
-        assert manager.get("napcat.ws_url") == "ws://test:3001"
+        assert manager.get("napcat.ws_uri") == "ws://test:3001"
+        assert manager.get("napcat.ws_url") is None
+        # 旧键仍可被适配器解析器读到（向后兼容）
+        assert manager.get_ws_uri() == "ws://test:3001"
 
     def test_get_default_value(self, tmp_path: Path) -> None:
         """测试默认值"""
@@ -54,11 +60,15 @@ class TestConfig:
     """Config 类测试"""
 
     def test_constants_exist(self) -> None:
-        """测试常量存在"""
+        """测试常量存在（统一名 ONEBOT_*，旧名 NAPCAT_* 保留为镜像）"""
+        assert hasattr(Config, "ONEBOT_WS_URL")
+        assert hasattr(Config, "ONEBOT_ACCESS_TOKEN")
         assert hasattr(Config, "NAPCAT_WS_URL")
         assert hasattr(Config, "NAPCAT_ACCESS_TOKEN")
         assert hasattr(Config, "LOG_LEVEL")
         assert hasattr(Config, "LOG_DIR")
+        assert Config.NAPCAT_WS_URL == Config.ONEBOT_WS_URL
+        assert Config.NAPCAT_ACCESS_TOKEN == Config.ONEBOT_ACCESS_TOKEN
 
     def test_get_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """测试获取环境变量"""

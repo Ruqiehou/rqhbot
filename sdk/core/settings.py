@@ -47,6 +47,46 @@ def _coerce(value: Any, cast: Any, default: Any) -> Any:
         return default
 
 
+def _env_first(name: str, *legacy: str, default: str = "") -> str:
+    """读取环境变量，未设置时依次回退到旧变量名，最后回落到 ``default``"""
+    for key in (name, *legacy):
+        value: str | None = os.getenv(key)
+        if value:
+            return value
+    return default
+
+
+def _resolve_connection(config: ConfigLike) -> tuple[str, str, str]:
+    """解析连接参数：优先 ``config.yaml`` 当前 adapter，其次环境变量
+
+    ``ConfigManager`` 提供 ``adapter`` 解析器（``ws_uri()`` / ``ws_token()`` / ``name``）；
+    只需 ``get`` 的实现（如测试用假配置）会跳过 YAML 分支，直接走环境变量。
+
+    Returns:
+        ``(ws_url, access_token, backend_name)``
+    """
+    ws_url = ""
+    access_token = ""
+    backend = ""
+
+    adapter = getattr(config, "adapter", None)
+    ws_uri_getter = getattr(adapter, "ws_uri", None)
+    ws_token_getter = getattr(adapter, "ws_token", None)
+    if callable(ws_uri_getter):
+        ws_url = ws_uri_getter() or ""
+    if callable(ws_token_getter):
+        access_token = ws_token_getter() or ""
+    backend_name = getattr(adapter, "name", "")
+    if isinstance(backend_name, str):
+        backend = backend_name
+
+    if not ws_url:
+        ws_url = _env_first("ONEBOT_WS_URL", "NAPCAT_WS_URL")
+    if not access_token:
+        access_token = _env_first("ONEBOT_ACCESS_TOKEN", "NAPCAT_ACCESS_TOKEN")
+    return ws_url, access_token, backend
+
+
 def _coerce_timeout(raw: Any) -> float | None:
     """把配置值转为正数超时秒数，非法值返回 None"""
     if raw is None:
@@ -90,15 +130,18 @@ class ClientSettings:
         default_factory=lambda: dict(DEFAULT_ACTION_TIMEOUTS)
     )
     # 环境变量回退（未显式传入 ws_url / access_token 时使用）
+    # 统一变量名 ONEBOT_*，旧名 NAPCAT_* 仍作为回退读取
     ws_url: str = ""
     access_token: str = ""
+    # 后端名称（来自 config.yaml 的 adapter，为空时由客户端取默认后端）
+    backend: str = ""
 
     @classmethod
     def from_env(cls) -> ClientSettings:
         """仅从环境变量构造（保持旧版 ``Config`` 的回退行为）"""
         return cls(
-            ws_url=os.getenv("NAPCAT_WS_URL", ""),
-            access_token=os.getenv("NAPCAT_ACCESS_TOKEN", ""),
+            ws_url=_env_first("ONEBOT_WS_URL", "NAPCAT_WS_URL"),
+            access_token=_env_first("ONEBOT_ACCESS_TOKEN", "NAPCAT_ACCESS_TOKEN"),
         )
 
     @classmethod
@@ -115,6 +158,7 @@ class ClientSettings:
         raw_timeouts = _parse_action_timeouts(config.get("settings.api_timeout", {}))
         merged: dict[str, float] = dict(DEFAULT_ACTION_TIMEOUTS)
         merged.update(raw_timeouts)
+        ws_url, access_token, backend = _resolve_connection(config)
 
         return cls(
             auto_reconnect=bool(config.get("settings.auto_reconnect", True)),
@@ -125,8 +169,9 @@ class ClientSettings:
                 config.get("settings.reconnect_interval"), float, 3.0
             ),
             action_timeouts=merged,
-            ws_url=os.getenv("NAPCAT_WS_URL", ""),
-            access_token=os.getenv("NAPCAT_ACCESS_TOKEN", ""),
+            ws_url=ws_url,
+            access_token=access_token,
+            backend=backend,
         )
 
     def timeout_for(self, action: str, fallback: float) -> float:

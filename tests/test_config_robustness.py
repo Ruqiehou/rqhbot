@@ -66,8 +66,9 @@ class TestSaveLoadRoundTrip:
         )
 
         reloaded = ConfigManager(str(cfg))
-        assert reloaded.get("napcat.ws_url") == "ws://test:3002"
-        assert reloaded.get("napcat.access_token") == "token-value"
+        # 旧键名 ws_url / access_token 在加载时迁移为统一键名 ws_uri / ws_token
+        assert reloaded.get("napcat.ws_uri") == "ws://test:3002"
+        assert reloaded.get("napcat.ws_token") == "token-value"
         assert reloaded.get("napcat.bot_uin") == "123456"
         assert reloaded.get("bot.load_plugins") is True
         assert reloaded.get("logging.level") == "INFO"
@@ -161,17 +162,18 @@ class TestSetThroughNonDictIntermediate:
         """set_ws_uri 在 napcat 为 null/标量时不得抛出裸 TypeError。"""
         cfg = _write(
             tmp_path / "config.yaml",
-            intermediate + "bot:\n  load_plugins: true\n",
+            "adapter: napcat\n" + intermediate + "bot:\n  load_plugins: true\n",
         )
         manager = ConfigManager(str(cfg))
+        assert manager.get_backend_name() == "napcat"
 
         manager.set_ws_uri("ws://127.0.0.1:3002")  # BEFORE: TypeError
 
-        assert manager.get("napcat.ws_url") == "ws://127.0.0.1:3002"
+        assert manager.get("napcat.ws_uri") == "ws://127.0.0.1:3002"
         assert manager.get("bot.load_plugins") is True
 
         on_disk = yaml.safe_load(cfg.read_text(encoding="utf-8"))
-        assert on_disk["napcat"]["ws_url"] == "ws://127.0.0.1:3002"
+        assert on_disk["napcat"]["ws_uri"] == "ws://127.0.0.1:3002"
 
     def test_set_deep_path_through_scalar_intermediate(self, tmp_path: Path) -> None:
         """多级路径中间遇到标量时，set() 必须可预测地完成。"""
@@ -189,7 +191,10 @@ class TestSetThroughNonDictIntermediate:
         """修复 null 中间键时，兄弟键不得受影响。"""
         cfg = _write(
             tmp_path / "config.yaml",
-            "napcat:\nlogging:\n  level: DEBUG\nsettings:\n  debug: true\n",
+            "adapter: napcat\n"
+            "napcat:\n"
+            "logging:\n  level: DEBUG\n"
+            "settings:\n  debug: true\n",
         )
         manager = ConfigManager(str(cfg))
 

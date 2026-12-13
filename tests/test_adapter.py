@@ -39,12 +39,12 @@ class _FakeConfig:
 # ==================== 后端注册表 ====================
 
 
-def test_default_backend_is_napcat() -> None:
-    """缺省后端应为 napcat"""
-    assert DEFAULT_BACKEND == "napcat"
-    assert get_backend().name == "napcat"
-    assert get_backend(None).name == "napcat"
-    assert get_backend("").name == "napcat"
+def test_default_backend_is_generic_onebot() -> None:
+    """缺省后端应为通用 onebot（任意 OneBot 11 实现端）"""
+    assert DEFAULT_BACKEND == "onebot"
+    assert get_backend().name == "onebot"
+    assert get_backend(None).name == "onebot"
+    assert get_backend("").name == "onebot"
 
 
 def test_backend_name_is_case_insensitive() -> None:
@@ -62,7 +62,8 @@ def test_unknown_backend_raises() -> None:
 
 
 def test_backend_default_ports() -> None:
-    """NapCat / SnowLuma 的默认端口沿用各自约定"""
+    """通用 / NapCat / SnowLuma 的默认端口沿用各自约定"""
+    assert BACKENDS["onebot"].default_ws_uri == "ws://localhost:3000"
     assert BACKENDS["napcat"].default_ws_uri == "ws://localhost:3002"
     assert BACKENDS["snowluma"].default_ws_uri == "ws://localhost:3001"
 
@@ -83,24 +84,25 @@ def test_backend_config_section_matches_name() -> None:
 # ==================== 连接参数解析 ====================
 
 
-def test_resolver_defaults_to_napcat() -> None:
-    """空配置下解析器回落到默认后端"""
+def test_resolver_defaults_to_generic_backend() -> None:
+    """空配置下解析器回落到通用 onebot 后端"""
     resolver = AdapterResolver(_FakeConfig())
-    assert resolver.name == "napcat"
-    assert resolver.backend.display_name == "NapCat"
+    assert resolver.name == "onebot"
+    assert resolver.backend.display_name == "OneBot"
 
 
 def test_ws_uri_falls_back_to_backend_default() -> None:
     """配置段缺失时回落到该后端默认地址"""
-    assert AdapterResolver(_FakeConfig()).ws_uri() == "ws://localhost:3002"
+    assert AdapterResolver(_FakeConfig()).ws_uri() == "ws://localhost:3000"
 
     cfg = _FakeConfig({"adapter": "snowluma"})
     assert AdapterResolver(cfg).ws_uri() == "ws://localhost:3001"
 
 
 def test_ws_uri_reads_backend_section() -> None:
-    """按当前后端读取各自配置段的 ws_url"""
+    """按当前后端读取各自配置段的 ws_uri（旧键 ws_url 仍可读）"""
     cfg = _FakeConfig({
+        "adapter": "napcat",
         "napcat": {"ws_url": "ws://127.0.0.1:9000"},
         "snowluma": {"ws_url": "ws://127.0.0.1:9001"},
     })
@@ -227,10 +229,10 @@ def _make_manager(tmp_path, content: str) -> ConfigManager:
 
 
 def test_config_manager_backend_defaults(tmp_path) -> None:
-    """空配置文件下使用默认后端与默认地址"""
+    """空配置文件下使用通用后端与默认地址"""
     manager = _make_manager(tmp_path, "")
-    assert manager.get_backend_name() == "napcat"
-    assert manager.get_ws_uri() == "ws://localhost:3002"
+    assert manager.get_backend_name() == "onebot"
+    assert manager.get_ws_uri() == "ws://localhost:3000"
     assert manager.get_ws_token() == ""
 
 
@@ -278,3 +280,100 @@ def test_config_manager_snowluma_instance_helpers(tmp_path) -> None:
     manager.set_active_snowluma(1)
     assert manager.get_active_snowluma_index() == 1
     assert manager.get_ws_uri() == "ws://two:3001"
+
+
+# ==================== 统一键名 / 多后端 ====================
+
+
+def test_unified_keys_are_shared_across_backends() -> None:
+    """所有后端共用 ws_uri / ws_token 键名"""
+    cfg = _FakeConfig({
+        "adapter": "napcat",
+        "napcat": {"ws_uri": "ws://napcat:3002", "ws_token": "n-token"},
+        "snowluma": {"ws_uri": "ws://snow:3001", "ws_token": "s-token"},
+    })
+    assert AdapterResolver(cfg).ws_uri() == "ws://napcat:3002"
+    assert AdapterResolver(cfg).ws_token() == "n-token"
+
+    cfg.set("adapter", "snowluma")
+    assert AdapterResolver(cfg).ws_uri() == "ws://snow:3001"
+    assert AdapterResolver(cfg).ws_token() == "s-token"
+
+
+def test_generic_section_used_as_shared_default() -> None:
+    """当前后端缺省的键回退到通用 onebot 段"""
+    cfg = _FakeConfig({
+        "adapter": "snowluma",
+        "onebot": {"bot_uin": "777", "ws_token": "shared-token"},
+        "snowluma": {"ws_uri": "ws://snow:3001"},
+    })
+    resolver = AdapterResolver(cfg)
+    assert resolver.ws_uri() == "ws://snow:3001"
+    assert resolver.ws_token() == "shared-token"
+    assert resolver.bot_uin() == "777"
+
+
+def test_backend_inferred_from_single_section() -> None:
+    """未配置 adapter 时按唯一存在的配置段推断后端"""
+    cfg = _FakeConfig({"snowluma": {"ws_uri": "ws://only:3001"}})
+    assert AdapterResolver(cfg).name == "snowluma"
+    assert AdapterResolver(cfg).ws_uri() == "ws://only:3001"
+
+
+def test_webui_guard_for_unsupported_backend() -> None:
+    """不支持 WebUI 的后端写 webui 配置时抛 ValueError"""
+    cfg = _FakeConfig({"adapter": "onebot"})
+    resolver = AdapterResolver(cfg)
+    assert resolver.webui_uri() == ""
+    with pytest.raises(ValueError):
+        resolver.set_webui_uri("http://x")
+
+
+def test_set_helpers_write_current_backend_section(tmp_path) -> None:
+    """set_* 写入当前 adapter 对应的配置段，而非固定 napcat"""
+    manager = _make_manager(tmp_path, "adapter: snowluma\nsnowluma:\n  ws_uri: ws://snow:3001\n")
+
+    manager.set_ws_token("tok")
+    assert manager.get("snowluma.ws_token") == "tok"
+    assert manager.get("napcat.ws_token") is None
+
+    manager.set_bot_uin("123")
+    assert manager.get("snowluma.bot_uin") == "123"
+
+
+def test_set_helpers_write_active_instance_for_multi_instance(tmp_path) -> None:
+    """多实例后端的 set_* 写入激活实例，不覆盖其他实例"""
+    manager = _make_manager(
+        tmp_path,
+        "adapter: snowluma\n"
+        "snowluma:\n"
+        "  instances:\n"
+        "    - name: 一号\n"
+        "      ws_uri: ws://one:3001\n"
+        "      ws_token: t1\n"
+        "    - name: 二号\n"
+        "      ws_uri: ws://two:3001\n"
+        "      ws_token: t2\n"
+        "  active: 1\n",
+    )
+    manager.set_ws_token("patched")
+
+    instances = manager.get("snowluma.instances")
+    assert instances[0]["ws_token"] == "t1"
+    assert instances[1]["ws_token"] == "patched"
+    assert manager.get_ws_token() == "patched"
+
+
+def test_config_manager_exposes_generic_instance_api(tmp_path) -> None:
+    """通用多实例 API 与旧 *snowluma* 别名等价"""
+    manager = _make_manager(
+        tmp_path,
+        "adapter: snowluma\n"
+        "snowluma:\n"
+        "  instances:\n"
+        "    - name: 一号\n"
+        "      ws_uri: ws://one:3001\n"
+        "  active: 0\n",
+    )
+    assert manager.get_instances() == manager.get_snowluma_instances()
+    assert manager.get_active_instance_index() == manager.get_active_snowluma_index()
