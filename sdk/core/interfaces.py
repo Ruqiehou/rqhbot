@@ -21,7 +21,9 @@ MessageSegmentType = dict[str, Any]
 logger = logging.getLogger(__name__)
 
 # ---- 基础类型别名 ----
-APIResponse: TypeAlias = dict[str, Any]
+# API 响应 data 可能是对象，也可能是数组（如 get_group_list 返回列表），
+# 因此保留两种形态，由调用方按 action 语义取用。
+APIResponse: TypeAlias = dict[str, Any] | list[Any]
 EventHandler: TypeAlias = Callable[[dict[str, Any]], Awaitable[None]]
 
 

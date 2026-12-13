@@ -583,8 +583,11 @@ class TransportMixin:
                 result = await asyncio.wait_for(future, timeout=call_timeout)
 
                 if result.get("status") == "ok":
-                    payload = result.get("data", {})
-                    return payload if isinstance(payload, dict) else {}
+                    # data 可能是 dict，也可能是 list（如 get_group_list /
+                    # get_friend_list / get_group_member_list），原样返回，
+                    # 由调用方按 action 语义取用
+                    payload = result.get("data")
+                    return {} if payload is None else payload
                 # 业务错误重试无意义，直接抛出
                 raise RuntimeError(f"API调用失败: {result.get('msg', '未知错误')}")
 

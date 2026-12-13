@@ -227,3 +227,31 @@ async def test_call_timeout_accepts_callable(client: NapCatClient) -> None:
         await client.call("send_group_msg", {}, max_retries=1)
 
     assert asserts == 1
+
+
+# ==================== 缺陷 5：数组型 data 必须原样返回 ====================
+
+
+async def test_call_returns_list_payload(client: NapCatClient) -> None:
+    """get_group_list 等返回数组的接口不得被压成 {}（旧实现会丢光数据）"""
+    payload = [{"group_id": 1, "group_name": "a"}, {"group_id": 2, "group_name": "b"}]
+
+    async def fake_send(raw: str) -> None:
+        echo = json.loads(raw)["echo"]
+        client.echo_map[echo].set_result({"status": "ok", "data": payload})
+
+    client.ws.send = fake_send  # type: ignore[assignment]
+
+    assert await client.call("get_group_list") == payload
+
+
+async def test_call_returns_empty_dict_when_data_missing(client: NapCatClient) -> None:
+    """data 缺失时回落为空字典，保持既有调用方习惯"""
+
+    async def fake_send(raw: str) -> None:
+        echo = json.loads(raw)["echo"]
+        client.echo_map[echo].set_result({"status": "ok"})
+
+    client.ws.send = fake_send  # type: ignore[assignment]
+
+    assert await client.call("send_like") == {}
