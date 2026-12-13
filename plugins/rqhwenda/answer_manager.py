@@ -6,8 +6,6 @@ import re
 from threading import Lock
 from typing import Any
 
-hmd = [""]
-gly = ["2654278608"]
 
 
 class AnswerManager:

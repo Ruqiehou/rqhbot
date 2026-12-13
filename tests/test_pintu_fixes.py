@@ -88,7 +88,9 @@ async def test_new_correct_placement_still_scores(tmp_path, monkeypatch) -> None
 
 
 async def test_fresh_install_default_admin_can_start_game(tmp_path, monkeypatch) -> None:
-    # 复现随包发布的空管理员列表
+    # 复现随包发布的空管理员列表：引导管理员来自 config.yaml 的管理员(root)，
+    # 这里注入一个假账号，避免测试依赖任何硬编码 QQ
+    monkeypatch.setattr(config_manager, "default_admins", lambda: ["10001"])
     _use_config(tmp_path, monkeypatch, {"admins": []})
 
     plugin = _make_plugin(tmp_path, monkeypatch)
@@ -96,7 +98,7 @@ async def test_fresh_install_default_admin_can_start_game(tmp_path, monkeypatch)
     Image.new("RGB", (90, 90), (10, 20, 30)).save(source)
     monkeypatch.setattr(plugin.game, "choose_image", lambda: source)
 
-    default_admin = int(config_manager.DEFAULT_CONFIG["admins"][0])
+    default_admin = 10001
     assert plugin.game.is_admin(default_admin) is True
 
     await plugin._start_game(_event(1001, default_admin, "开拼图"))
@@ -106,6 +108,7 @@ async def test_fresh_install_default_admin_can_start_game(tmp_path, monkeypatch)
 
 
 async def test_random_user_cannot_self_promote(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(config_manager, "default_admins", lambda: ["10001"])
     config_path = _use_config(tmp_path, monkeypatch, {"admins": []})
 
     plugin = _make_plugin(tmp_path, monkeypatch)
@@ -114,8 +117,8 @@ async def test_random_user_cannot_self_promote(tmp_path, monkeypatch) -> None:
     assert config_manager.is_puzzle_admin(999999) is False
     saved = json.loads(config_path.read_text(encoding="utf-8"))
     assert "999999" not in saved.get("admins", [])
-    # 默认管理员仍然是隐式/内置管理员，不会因为空列表而丢失
-    assert config_manager.is_puzzle_admin(config_manager.DEFAULT_CONFIG["admins"][0]) is True
+    # 引导管理员不会因为空列表而丢失（来自全局配置的 root，而非硬编码）
+    assert config_manager.is_puzzle_admin("10001") is True
 
 
 # ==================== DEFECT 3：管理员按群隔离（兼容旧扁平配置） ====================

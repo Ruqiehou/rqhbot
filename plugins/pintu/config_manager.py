@@ -1,10 +1,29 @@
 import json
+import logging
 from pathlib import Path
 
+from sdk.config import config_manager as global_config
+
+logger = logging.getLogger(__name__)
+
 CONFIG_PATH = Path(__file__).with_name("config.json")
-DEFAULT_CONFIG = {
-    "admins": ["2654278608"]
+# 不再硬编码任何管理员 QQ：首次运行时由 config.yaml 中配置的管理员(root)引导
+DEFAULT_CONFIG: dict = {
+    "admins": []
 }
+
+
+def default_admins() -> list[str]:
+    """引导用管理员：取 config.yaml 里配置的管理员 QQ（root）
+
+    空列表会让插件无法引导出第一个管理员（开拼图 / 加管都要求已是管理员），
+    因此首次运行用全局配置的管理员兜底，而不是写死某个账号。
+    """
+    try:
+        root = str(global_config.get_root() or "").strip()
+    except Exception:  # 配置读取失败不应让插件崩掉
+        return []
+    return [root] if root else []
 
 _config = None
 
@@ -28,9 +47,16 @@ def load_config():
 
     if not config["admins"]:
         # 空列表会让插件永远无法引导出第一个管理员（开拼图/加管都要求已是管理员），
-        # 因此空列表回退到内置默认管理员，且不会给普通用户自我提权的机会。
-        config["admins"] = [str(user_id) for user_id in DEFAULT_CONFIG["admins"]]
-        save_config(config)
+        # 因此用全局配置的管理员兜底，且不会给普通用户自我提权的机会。
+        fallback = [str(user_id) for user_id in default_admins()]
+        if fallback:
+            config["admins"] = fallback
+            save_config(config)
+        else:
+            logger.warning(
+                "pintu 未配置管理员：请在 config.yaml 设置管理员 QQ（root），"
+                "或在 plugins/pintu/config.json 的 admins 中填写"
+            )
 
     group_admins = config.get("group_admins")
     if not isinstance(group_admins, dict):

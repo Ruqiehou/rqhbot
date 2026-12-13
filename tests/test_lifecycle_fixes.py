@@ -227,12 +227,50 @@ async def test_wenda_reports_save_failure_to_group(tmp_path, monkeypatch) -> Non
     plugin = wenda.RqhWendaPlugin()
     plugin.api = MagicMock()
     plugin.api.send_group_message = AsyncMock()
+    # 权限改为配置驱动（admin_users），测试里直接注入管理员，避免依赖任何硬编码 QQ
+    plugin._admins = {"10001"}
 
-    await plugin._add_precise_answer("精确问 问题 答 答案", 1, "2654278608")
+    await plugin._add_precise_answer("精确问 问题 答 答案", 1, "10001")
 
     text = plugin.api.send_group_message.await_args.args[1]
     assert "失败" in text
     assert "成功" not in text
+    await plugin.on_unload()
+
+
+async def test_wenda_has_no_hardcoded_admins(tmp_path, monkeypatch) -> None:
+    """未配置 admin_users 时不存在任何硬编码管理员，管理指令对所有人关闭"""
+    manager = AnswerManager(str(tmp_path / "precise.json"), str(tmp_path / "fuzzy.json"))
+    monkeypatch.setattr(wenda, "answer_manager", manager)
+
+    plugin = wenda.RqhWendaPlugin()
+    plugin.api = MagicMock()
+    plugin.api.send_group_message = AsyncMock()
+
+    assert plugin._admins == set(), "插件不应内置任何管理员 QQ 号"
+
+    await plugin._add_precise_answer("精确问 问题 答 答案", 1, "99999")
+    assert plugin.api.send_group_message.await_count == 0, "非管理员应静默返回"
+    assert not manager.precise_data, "未授权的请求不得写入数据"
+    await plugin.on_unload()
+
+
+async def test_wenda_admins_fall_back_to_configured_root(tmp_path, monkeypatch) -> None:
+    """未配置 admin_users 时用 config.yaml 的管理员(root) 兜底（代码里不硬编码任何账号）"""
+    monkeypatch.setattr(wenda.global_config, "get_root", lambda: "10002")
+    manager = AnswerManager(str(tmp_path / "precise.json"), str(tmp_path / "fuzzy.json"))
+    monkeypatch.setattr(wenda, "answer_manager", manager)
+
+    plugin = wenda.RqhWendaPlugin()
+    plugin.api = MagicMock()
+    plugin.api.send_group_message = AsyncMock()
+
+    await plugin.on_load(plugin.api, EventBus())
+    assert plugin._admins == {"10002"}
+
+    await plugin._add_precise_answer("精确问 问题 答 答案", 1, "10002")
+    assert "10002" not in plugin._blacklist
+    assert manager.precise_data.get("问题") == "答案"
     await plugin.on_unload()
 
 

@@ -5,11 +5,12 @@ import logging
 import random
 import re
 
+from sdk.config import config_manager as global_config
 from sdk.core.events import GroupMessageEvent
 from sdk.pluginsystem import PluginBase, filter_registry
 
 # ==================== 数据层导入 ====================
-from .answer_manager import answer_manager, gly, hmd
+from .answer_manager import answer_manager
 
 logger = logging.getLogger("rqhwenda")
 
@@ -45,16 +46,36 @@ class RqhWendaPlugin(PluginBase):
     def __init__(self) -> None:
         super().__init__()
         self.name = "rqhwenda"
-        self.version = "3.0.0"
+        self.version = "3.0.1"
         self.author = "Rqh"
         self.description = "群内关键字自动问答插件，支持精确匹配和模糊匹配"
+        # 权限集合：默认空，由 on_load() 从插件配置读取；
+        # 不在代码里硬编码任何 QQ 号（避免把作者账号带进公开仓库）
+        self._admins: set[str] = set()
+        self._blacklist: set[str] = set()
 
     # ==================== 生命周期 ====================
 
     async def on_load(self, api, event_bus, plugin_dir=None) -> None:
-        """插件加载回调"""
+        """插件加载回调：加载权限配置并启动后台保存"""
         await super().on_load(api, event_bus, plugin_dir)
-        logger.info(f"已加载 v{self.version}")
+        cfg = await self.load_config()
+        self._admins = {str(u) for u in cfg.get("admin_users", []) if str(u)}
+        self._blacklist = {str(u) for u in cfg.get("blacklist", []) if str(u)}
+        if not self._admins:
+            # 未配置时用全局配置的管理员(root) 兜底，避免开箱即用时管理指令无人可用
+            try:
+                root = str(global_config.get_root() or "").strip()
+            except Exception:
+                root = ""
+            if root:
+                self._admins = {root}
+            else:
+                logger.warning(
+                    "rqhwenda 未配置管理员：请在 config.yaml 设置管理员 QQ（root），"
+                    "或在 plugins/rqhwenda/config.json 的 admin_users 中填写（参考 config.json.example）"
+                )
+        logger.info(f"已加载 v{self.version}（管理员 {len(self._admins)} 人，黑名单 {len(self._blacklist)} 人）")
         # 启动后台定时保存
         self.create_task(self._auto_save_loop())
 
@@ -94,7 +115,7 @@ class RqhWendaPlugin(PluginBase):
 
         # 非命令消息 → 走问答查询
         if not text.startswith(_COMMAND_PREFIXES):
-            if uid in hmd:
+            if uid in self._blacklist:
                 return
             # 先精确匹配，再模糊匹配
             answer = answer_manager.search_precise(text)
@@ -109,7 +130,7 @@ class RqhWendaPlugin(PluginBase):
         # ---- 命令分支 ----
 
         # 帮助
-        if text == "问答帮助" and uid in gly:
+        if text == "问答帮助" and uid in self._admins:
             await self.api.send_group_message(group_id, HELP_TEXT)
             return
 
@@ -152,10 +173,10 @@ class RqhWendaPlugin(PluginBase):
 
     async def _add_fuzzy_answer(self, text: str, group_id: int, uid: str) -> None:
         """模糊问答添加"""
-        if uid in hmd:
+        if uid in self._blacklist:
             await self.api.send_group_message(group_id, "黑名单不能添加问答对")
             return
-        if uid not in gly:
+        if uid not in self._admins:
             return
         m = re.match(r"^模糊问 (.+?) 答 (.+)$", text, re.DOTALL)
         if m:
@@ -175,10 +196,10 @@ class RqhWendaPlugin(PluginBase):
 
     async def _add_precise_answer(self, text: str, group_id: int, uid: str) -> None:
         """精确问答添加"""
-        if uid in hmd:
+        if uid in self._blacklist:
             await self.api.send_group_message(group_id, "黑名单不能添加问答对")
             return
-        if uid not in gly:
+        if uid not in self._admins:
             return
         m = re.match(r"^精确问 (.+?) 答 (.+)$", text, re.DOTALL)
         if m:
@@ -198,7 +219,7 @@ class RqhWendaPlugin(PluginBase):
 
     async def _update_answer(self, text: str, group_id: int, uid: str) -> None:
         """修改问答"""
-        if uid not in gly:
+        if uid not in self._admins:
             return
         parts = text[2:].split("答", 1)
         if len(parts) == 2:
@@ -218,7 +239,7 @@ class RqhWendaPlugin(PluginBase):
 
     async def _delete_answer(self, text: str, group_id: int, uid: str) -> None:
         """删除问答"""
-        if uid not in gly:
+        if uid not in self._admins:
             await self.api.send_group_message(group_id, "你没有权限删除问答")
             return
         question = text[3:].strip()
@@ -239,7 +260,7 @@ class RqhWendaPlugin(PluginBase):
 
     async def _list_all_answers(self, group_id: int, uid: str) -> None:
         """列出所有问答"""
-        if uid in hmd:
+        if uid in self._blacklist:
             await self.api.send_group_message(group_id, "你没有权限查看问答")
             return
         if not answer_manager.precise_data and not answer_manager.fuzzy_data:
@@ -265,7 +286,7 @@ class RqhWendaPlugin(PluginBase):
 
     async def _list_random_answers(self, group_id: int, uid: str) -> None:
         """随机列出部分问答"""
-        if uid in hmd:
+        if uid in self._blacklist:
             await self.api.send_group_message(group_id, "你没有权限查看问答")
             return
         with answer_manager.lock:
@@ -280,10 +301,10 @@ class RqhWendaPlugin(PluginBase):
 
     async def _clear_all_answers(self, group_id: int, uid: str) -> None:
         """清空所有问答"""
-        if uid in hmd:
+        if uid in self._blacklist:
             await self.api.send_group_message(group_id, "你没有权限清空问答")
             return
-        if uid not in gly:
+        if uid not in self._admins:
             return
         if answer_manager.clear_all_answers():
             await self.api.send_group_message(group_id, "问答已清空")
