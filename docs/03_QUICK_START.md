@@ -35,8 +35,8 @@ cp config.yaml.example config.yaml
 
 ```yaml
 napcat:
-  ws_url: "ws://127.0.0.1:3001"
-  access_token: ""                  # NapCat 访问令牌
+  ws_uri: "ws://127.0.0.1:3001"
+  ws_token: ""                      # 访问令牌
 ```
 
 ### 4. 启动
@@ -115,7 +115,7 @@ settings:
 
 | 问题 | 解决 |
 |------|------|
-| 连接失败 | 检查 NapCat 是否运行、ws_url 是否正确 |
+| 连接失败 | 检查后端（NapCat / SnowLuma / 自建服务）是否运行、`ws_uri` / `ws_token` 是否正确 |
 | 插件不加载 | 确认 `config.yaml` 中 `load_plugins: true` |
 | 查看日志 | 日志文件在 `logs/` 目录，文件名为 `bot.log`（按日期轮转） |
 

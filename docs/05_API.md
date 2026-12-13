@@ -2,7 +2,7 @@
 
 ## 目录
 
-- [NapCatClient](#napcatclient) — 底层客户端
+- [OneBotClient](#onebotclient) — 底层客户端
   - [消息发送](#消息发送)
   - [消息管理](#消息管理)
   - [互动功能](#互动功能)
@@ -18,9 +18,9 @@
 
 ---
 
-## NapCatClient
+## OneBotClient
 
-底层 WebSocket 客户端，实现 `IClient` Protocol。插件中通过 `self.api` 访问。
+底层 OneBot 11 客户端（旧名 `NapCatClient` 作为兼容别名保留），实现 `IClient` Protocol。插件中通过 `self.api` 访问。
 
 内部由两个混入类组合而成（对调用方完全透明）：
 
@@ -35,7 +35,7 @@
 # 主程序
 await bot.api.send_group_message(group_id, "你好")
 
-# 插件中（self.api 即 NapCatClient 实例）
+# 插件中（self.api 即 OneBotClient 实例）
 await self.api.send_group_message(group_id, "你好")
 ```
 
@@ -300,7 +300,7 @@ async def on_load(self, api: IClient, event_bus: EventBus, plugin_dir: Optional[
 ```
 
 **参数：**
-- `api`: `IClient` 接口实例（实际为 `NapCatClient`），可调用 `api.send_group_message()` 等
+- `api`: `IClient` 接口实例（实际为 `OneBotClient`），可调用 `api.send_group_message()` 等
 - `event_bus`: `EventBus` 实例，用于订阅/发布事件
 - `plugin_dir`: 插件目录路径
 
@@ -375,7 +375,7 @@ async def on_ping(self, event: GroupMessageEvent):
 - `self.description` — 插件描述
 - `self.author` — 作者
 - `self.enabled` — 是否启用
-- `self.api` — `IClient` 接口实例（`NapCatClient`）
+- `self.api` — `IClient` 接口实例（`OneBotClient`）
 - `self.event_bus` — `EventBus` 实例
 
 ---

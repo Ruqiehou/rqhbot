@@ -21,7 +21,9 @@ RqhBot 是一个基于 NapCat OneBot11 协议的 Python QQ 机器人 SDK，提�
 ### 简洁的 API 设计
 - 直观的接口，完整类型提示
 - 异步编程模型
-- `NapCatClient.call()` 支持调用任意 OneBot API
+- `OneBotClient.call()` 支持调用任意 OneBot API
+- 分层：`OneBotClient` = `TransportMixin`（连接/重连/echo 匹配）+ `APIMixin`（动作封装），运行参数由 `ClientSettings` 注入
+- 多后端统一键名：改一行 `adapter` 即可在 `onebot` / `napcat` / `snowluma` 间切换
 
 ### 插件系统
 - 热插拔架构，支持 `filter_registry.group_server` / `filter_registry.private_server` 消息过滤器
@@ -39,7 +41,7 @@ RqhBot 是一个基于 NapCat OneBot11 协议的 Python QQ 机器人 SDK，提�
 rqhbot/
 ├── sdk/                    # SDK 核心
 │   ├── core/              # 客户端（transport/api 混入）、事件模型、事件总线、配置快照
-│   ├── adapter/           # 后端注册表与连接参数解析（NapCat / SnowLuma）
+│   ├── adapter/           # 后端注册表与参数解析（onebot / NapCat / SnowLuma，统一键名）
 │   ├── config/            # 配置管理
 │   └── pluginsystem/      # 插件基类与热加载管理器
 ├── plugins/               # 插件目录
@@ -63,7 +65,7 @@ rqhbot/
 
 ## 🔧 技术栈
 
-- Python 3.10+ · websockets · aiohttp · PyYAML · python-dotenv · requests · packaging
+- Python 3.10+ · websockets · aiohttp · PyYAML · python-dotenv · Pillow · watchdog · packaging · typing_extensions
 
 ## 📊 架构设计
 
@@ -73,7 +75,7 @@ rqhbot/
 └────────┬────────┘
          ▼
 ┌─────────────────┐
-│  NapCatClient   │ ← 连接 + API（实现 IClient Protocol）
+│  OneBotClient   │ ← 连接 + API（实现 IClient Protocol）
 └────────┬────────┘
          ▼
 ┌─────────────────┐
@@ -89,7 +91,7 @@ rqhbot/
               └──────────┘
 ```
 
-**关键原则：** `NapCatClient` 负责连接和 API，`EventBus` 是模块通信唯一中介，插件只依赖 `IClient` 接口（由 `NapCatClient` 实现）。
+**关键原则：** `OneBotClient` 负责连接和 API，`EventBus` 是模块通信唯一中介，插件只依赖 `IClient` 接口（由 `OneBotClient` 实现）。
 
 ---
 

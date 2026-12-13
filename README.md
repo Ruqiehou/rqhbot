@@ -9,7 +9,7 @@
 ![NapCat](https://img.shields.io/badge/NapCat-supported-6c5ce7.svg)
 ![SnowLuma](https://img.shields.io/badge/SnowLuma-supported-00cec9.svg)
 
-基于 **OneBot 11** 协议的 Python QQ 机器人框架，支持 **NapCat** 与 **SnowLuma** 后端。
+基于 **OneBot 11** 协议的 Python QQ 机器人框架，支持 **NapCat**、**SnowLuma** 及任意 OneBot 11 实现端。
 
 [English](#english) | 中文
 
@@ -27,24 +27,30 @@ run.py
 
 ## 后端适配
 
-顶层 `adapter` 字段选择后端，两套后端均走 OneBot 11 正向 WebSocket，仅默认端口与自动启动能力不同。
+顶层 `adapter` 字段选择后端，所有后端均走 OneBot 11 正向 WebSocket，且**共用同一套配置键名**（`ws_uri` / `ws_token` / `bot_uin` / `root` / `webui_uri` / `webui_token`），切换后端只需改一行 `adapter`。
 
-| 后端 | 配置段 | 默认地址 | 可自动启动 |
-|------|--------|----------|------------|
-| NapCat | `napcat` | `ws://localhost:3002` | 是 |
-| SnowLuma | `snowluma` | `ws://localhost:3001` | 否 |
+| 后端 | 配置段 | 默认地址 | 可自动启动 | 多实例 | WebUI |
+|------|--------|----------|------------|--------|-------|
+| 通用 OneBot 11（默认） | `onebot` | `ws://localhost:3000` | 否 | — | — |
+| NapCat | `napcat` | `ws://localhost:3002` | 是 | — | 有 |
+| SnowLuma | `snowluma` | `ws://localhost:3001` | 否 | 是 | 有 |
 
 ```yaml
-adapter: "napcat"        # 或 snowluma
+adapter: "snowluma"                 # onebot / napcat / snowluma，或自行注册的后端
+onebot:                             # 通用段，也可作为其他后端的公共默认值
+  ws_uri: "ws://127.0.0.1:3000"
 napcat:
-  ws_url: "ws://localhost:3002"
-  access_token: ""
+  ws_uri: "ws://127.0.0.1:3002"
+  ws_token: ""
 snowluma:
-  ws_url: "ws://localhost:3001"
-  access_token: ""
+  ws_uri: "ws://127.0.0.1:3001"
+  ws_token: ""
 ```
 
-SnowLuma 支持 `instances` 多实例配置，启动前可用 `config_manager.adapter.select_instance()` 交互式切换。
+- 旧键名 `ws_url` / `access_token` 仍可读，加载时自动迁移为 `ws_uri` / `ws_token`
+- 连接参数优先级：显式参数 > `config.yaml`（当前后端）> 环境变量 `ONEBOT_WS_URL` / `ONEBOT_ACCESS_TOKEN`（旧名 `NAPCAT_*` 兼容）> 后端默认值
+- SnowLuma 支持 `instances` 多实例配置，启动前可用 `config_manager.adapter.select_instance()` 交互式切换
+- 新增后端只需在 `sdk/adapter/backends.py` 的 `BACKENDS` 注册一项，其余代码无需改动
 
 ## 21 个插件
 
@@ -109,7 +115,7 @@ SnowLuma 支持 `instances` 多实例配置，启动前可用 `config_manager.ad
 
 ```bash
 pip install -r requirements.txt
-cp config.yaml.example config.yaml   # 编辑配置，填写 adapter 与 ws_url
+cp config.yaml.example config.yaml   # 编辑配置，填写 adapter 与 ws_uri / ws_token
 python run.py
 ```
 
@@ -214,7 +220,7 @@ SDK features: EventBus snapshot dispatch, concurrent filter+handler execution, u
 
 ```bash
 pip install -r requirements.txt
-cp config.yaml.example config.yaml   # set adapter and ws_url
+cp config.yaml.example config.yaml   # set adapter and ws_uri / ws_token
 python run.py
 ```
 
