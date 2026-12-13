@@ -1,27 +1,25 @@
 import json
 import logging
 from pathlib import Path
+from typing import Dict, List, Tuple
 
 from sdk.config import config_manager as global_config
 
 logger = logging.getLogger(__name__)
 
 CONFIG_PATH = Path(__file__).with_name("config.json")
-# 不再硬编码任何管理员 QQ：首次运行时由 config.yaml 中配置的管理员(root)引导
-DEFAULT_CONFIG: dict = {
-    "admins": []
+# 不再硬编码管理员 QQ：首个管理员由 config.yaml 配置的管理员(root) 引导
+DEFAULT_CONFIG = {
+    "admins": [],
+    "scores": {}  # {user_id: total_score}
 }
 
 
-def default_admins() -> list[str]:
-    """引导用管理员：取 config.yaml 里配置的管理员 QQ（root）
-
-    空列表会让插件无法引导出第一个管理员（开拼图 / 加管都要求已是管理员），
-    因此首次运行用全局配置的管理员兜底，而不是写死某个账号。
-    """
+def default_admins() -> List[str]:
+    """引导用管理员：取 config.yaml 里的管理员 QQ（root）"""
     try:
         root = str(global_config.get_root() or "").strip()
-    except Exception:  # 配置读取失败不应让插件崩掉
+    except Exception:
         return []
     return [root] if root else []
 
@@ -43,11 +41,15 @@ def load_config():
         config["admins"] = DEFAULT_CONFIG["admins"].copy()
         save_config(config)
 
+    if "scores" not in config or not isinstance(config["scores"], dict):
+        config["scores"] = {}
+        save_config(config)
+
     config["admins"] = [str(user_id) for user_id in config.get("admins", [])]
 
     if not config["admins"]:
-        # 空列表会让插件永远无法引导出第一个管理员（开拼图/加管都要求已是管理员），
-        # 因此用全局配置的管理员兜底，且不会给普通用户自我提权的机会。
+        # 空列表会让插件永远引导不出第一个管理员（开拼图/加管都要求已是管理员），
+        # 因此用 config.yaml 的管理员(root) 兜底，而不是在代码里写死账号
         fallback = [str(user_id) for user_id in default_admins()]
         if fallback:
             config["admins"] = fallback
@@ -83,7 +85,7 @@ def get_config():
 
 
 def get_admins(group_id=None):
-    """返回管理员列表；给定群号时返回 全局管理员 + 该群管理员（旧的扁平配置仍然有效）"""
+    """返回管理员列表；给定群号时返回 全局管理员 + 该群管理员"""
     config = get_config()
     global_admins = list(config.get("admins", []))
     if group_id is None:
@@ -103,11 +105,11 @@ def is_puzzle_admin(user_id, group_id=None):
         return True
     if group_id is None:
         return False
-    group_admins = config.get("group_admins", {}).get(str(group_id), [])
-    return uid in [str(admin) for admin in group_admins]
+    return uid in [str(admin) for admin in config.get("group_admins", {}).get(str(group_id), [])]
 
 
 def add_admin(user_id, group_id=None):
+    """添加管理员：给定群号时只对该群生效（不影响其他群）"""
     config = get_config()
     uid = str(user_id)
     if group_id is None:
@@ -141,3 +143,29 @@ def remove_admin(user_id, group_id=None):
             group_admins.pop(str(group_id), None)
     save_config(config)
     return True
+
+
+# ========== 累计得分管理 ==========
+
+def get_total_score(user_id) -> int:
+    """获取玩家累计总分"""
+    config = get_config()
+    return config["scores"].get(str(user_id), 0)
+
+
+def add_total_score(user_id, score: int) -> int:
+    """增加玩家累计得分，返回新总分"""
+    config = get_config()
+    uid = str(user_id)
+    current = config["scores"].get(uid, 0)
+    config["scores"][uid] = current + score
+    save_config(config)
+    return config["scores"][uid]
+
+
+def get_total_ranking(top_n: int = 10) -> List[Tuple[str, int]]:
+    """获取累计得分排行，返回 [(user_id, score), ...]"""
+    config = get_config()
+    scores = config["scores"]
+    ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    return [(uid, score) for uid, score in ranking[:top_n] if score > 0]

@@ -1,7 +1,7 @@
 {
     "name": "pintu",
-    "version": "1.0.0",
-    "description": "九宫格拼图游戏，支持多人协作完成拼图",
+    "version": "2.1.0",
+    "description": "九宫格拼图游戏：多难度（2x2/3x3/4x4）、累计得分排行、原图提示、按群管理员",
     "author": "pintu",
     "enabled": true,
     "priority": 100,

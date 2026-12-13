@@ -279,12 +279,13 @@ async def test_pintu_score_uses_real_at_segments() -> None:
     plugin = PintuPlugin()
     plugin.api = MagicMock()
     plugin.api.send_group_message_segments = AsyncMock()
-    session = plugin.game.get_session(1001)
+    plugin.api.post_group_message_segments = plugin.api.send_group_message_segments
+    session = plugin._get_session(1001)
     session.active = True
     session.scores = {"123": 2}
 
     await plugin._send_score(1001)
 
-    segments = plugin.api.send_group_message_segments.await_args.args[1]
+    segments = plugin.api.post_group_message_segments.await_args.args[1]
     assert {"type": "at", "data": {"qq": "123"}} in segments
     assert all("[CQ:at" not in json.dumps(seg, ensure_ascii=False) for seg in segments)
