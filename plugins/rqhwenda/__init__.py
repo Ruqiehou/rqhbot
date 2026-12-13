@@ -1,3 +1,3 @@
-from .main import RqhWendaPlugin
+from .main import RqhWendaPlugin, rqhwenda
 
-__all__ = ["RqhWendaPlugin"]
+__all__ = ["RqhWendaPlugin", "rqhwenda"]

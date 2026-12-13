@@ -227,6 +227,7 @@ async def test_wenda_reports_save_failure_to_group(tmp_path, monkeypatch) -> Non
     plugin = wenda.RqhWendaPlugin()
     plugin.api = MagicMock()
     plugin.api.send_group_message = AsyncMock()
+    plugin.api.post_group_message = plugin.api.send_group_message
     # 权限改为配置驱动（admin_users），测试里直接注入管理员，避免依赖任何硬编码 QQ
     plugin._admins = {"10001"}
 
@@ -246,11 +247,13 @@ async def test_wenda_has_no_hardcoded_admins(tmp_path, monkeypatch) -> None:
     plugin = wenda.RqhWendaPlugin()
     plugin.api = MagicMock()
     plugin.api.send_group_message = AsyncMock()
+    plugin.api.post_group_message = plugin.api.send_group_message
 
     assert plugin._admins == set(), "插件不应内置任何管理员 QQ 号"
 
     await plugin._add_precise_answer("精确问 问题 答 答案", 1, "99999")
-    assert plugin.api.send_group_message.await_count == 0, "非管理员应静默返回"
+    text = plugin.api.post_group_message.await_args.args[1]
+    assert "权限" in text, "非管理员应收到显式的无权限提示"
     assert not manager.precise_data, "未授权的请求不得写入数据"
     await plugin.on_unload()
 
@@ -264,6 +267,7 @@ async def test_wenda_admins_fall_back_to_configured_root(tmp_path, monkeypatch) 
     plugin = wenda.RqhWendaPlugin()
     plugin.api = MagicMock()
     plugin.api.send_group_message = AsyncMock()
+    plugin.api.post_group_message = plugin.api.send_group_message
 
     await plugin.on_load(plugin.api, EventBus())
     assert plugin._admins == {"10002"}

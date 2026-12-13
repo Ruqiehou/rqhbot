@@ -26,6 +26,9 @@ def mock_api() -> MagicMock:
     api = MagicMock()
     api.send_group_message = AsyncMock(return_value={"status": "ok"})
     api.send_private_message = AsyncMock(return_value={"status": "ok"})
+    # post_* 是 send_* 的别名，插件里两种写法都有；指向同一 mock，断言任一名称都能取到调用记录
+    api.post_group_message = api.send_group_message
+    api.post_private_message = api.send_private_message
     api.call = AsyncMock(return_value={"status": "ok", "data": {}})
     return api
 

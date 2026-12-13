@@ -46,7 +46,7 @@ class RqhWendaPlugin(PluginBase):
     def __init__(self) -> None:
         super().__init__()
         self.name = "rqhwenda"
-        self.version = "3.0.1"
+        self.version = "3.1.0"
         self.author = "Rqh"
         self.description = "群内关键字自动问答插件，支持精确匹配和模糊匹配"
         # 权限集合：默认空，由 on_load() 从插件配置读取；
@@ -103,7 +103,7 @@ class RqhWendaPlugin(PluginBase):
 
     # ==================== 群消息处理（统一入口） ====================
 
-    @filter_registry.group_server
+    @filter_registry.group_server(regex=r'[\s\S]+')
     async def _on_group_message(self, event: GroupMessageEvent) -> None:
         """群消息统一路由
 
@@ -120,18 +120,18 @@ class RqhWendaPlugin(PluginBase):
             # 先精确匹配，再模糊匹配
             answer = answer_manager.search_precise(text)
             if answer:
-                await self.api.send_group_message(group_id, answer)
+                await self.api.post_group_message(group_id, answer)
                 return
             answer = answer_manager.search_fuzzy(text)
             if answer:
-                await self.api.send_group_message(group_id, answer)
+                await self.api.post_group_message(group_id, answer)
             return
 
         # ---- 命令分支 ----
 
         # 帮助
-        if text == "问答帮助" and uid in self._admins:
-            await self.api.send_group_message(group_id, HELP_TEXT)
+        if text == "问答帮助":
+            await self.api.post_group_message(group_id, HELP_TEXT)
             return
 
         # 添加模糊问答
@@ -174,97 +174,106 @@ class RqhWendaPlugin(PluginBase):
     async def _add_fuzzy_answer(self, text: str, group_id: int, uid: str) -> None:
         """模糊问答添加"""
         if uid in self._blacklist:
-            await self.api.send_group_message(group_id, "黑名单不能添加问答对")
+            await self.api.post_group_message(group_id, "黑名单不能添加问答对")
             return
         if uid not in self._admins:
+            await self.api.post_group_message(group_id, "你没有权限添加问答")
             return
         m = re.match(r"^模糊问 (.+?) 答 (.+)$", text, re.DOTALL)
         if m:
             q, a = m.groups()
             if answer_manager.add_normal_answer(q, a):
-                await self.api.send_group_message(
+                await self.api.post_group_message(
                     group_id, f"ฅ^•ω•^ฅ 问答对添加成功喵～\n问：{q.strip()}\n答：{a.strip()}"
                 )
             else:
-                await self.api.send_group_message(
+                await self.api.post_group_message(
                     group_id, "问答保存失败，请稍后重试喵～"
                 )
         else:
-            await self.api.send_group_message(
+            await self.api.post_group_message(
                 group_id, "格式错误，正确格式：模糊问 问题内容 答 答案内容"
             )
 
     async def _add_precise_answer(self, text: str, group_id: int, uid: str) -> None:
         """精确问答添加"""
         if uid in self._blacklist:
-            await self.api.send_group_message(group_id, "黑名单不能添加问答对")
+            await self.api.post_group_message(group_id, "黑名单不能添加问答对")
             return
         if uid not in self._admins:
+            await self.api.post_group_message(group_id, "你没有权限添加问答")
             return
         m = re.match(r"^精确问 (.+?) 答 (.+)$", text, re.DOTALL)
         if m:
             q, a = m.groups()
             if answer_manager.add_precise_answer(q, a):
-                await self.api.send_group_message(
+                await self.api.post_group_message(
                     group_id, f"ฅ^•ω•^ฅ 精确问答对添加成功喵～\n精确问：{q.strip()}\n答：{a.strip()}"
                 )
             else:
-                await self.api.send_group_message(
+                await self.api.post_group_message(
                     group_id, "问答保存失败，请稍后重试喵～"
                 )
         else:
-            await self.api.send_group_message(
+            await self.api.post_group_message(
                 group_id, "格式错误，正确格式：精确问 问题内容 答 答案内容"
             )
 
     async def _update_answer(self, text: str, group_id: int, uid: str) -> None:
         """修改问答"""
+        if uid in self._blacklist:
+            await self.api.post_group_message(group_id, "黑名单不能修改问答")
+            return
         if uid not in self._admins:
+            await self.api.post_group_message(group_id, "你没有权限修改问答")
             return
         parts = text[2:].split("答", 1)
         if len(parts) == 2:
             old_q, new_a = parts[0].strip(), parts[1].strip()
             if not answer_manager.has_answer(old_q):
-                await self.api.send_group_message(
+                await self.api.post_group_message(
                     group_id, f"没有找到问题『{old_q}』喵～"
                 )
             elif not answer_manager.update_answer(old_q, new_a):
-                await self.api.send_group_message(
+                await self.api.post_group_message(
                     group_id, "问答修改保存失败，请稍后重试喵～"
                 )
             else:
-                await self.api.send_group_message(
+                await self.api.post_group_message(
                     group_id, f"ฅ^•ω•^ฅ 问答修改成功喵～\n问：{old_q}\n新回答：{new_a}"
                 )
 
     async def _delete_answer(self, text: str, group_id: int, uid: str) -> None:
         """删除问答"""
+        if uid in self._blacklist:
+            await self.api.post_group_message(group_id, "黑名单不能删除问答")
+            return
         if uid not in self._admins:
-            await self.api.send_group_message(group_id, "你没有权限删除问答")
+            await self.api.post_group_message(group_id, "你没有权限删除问答")
             return
         question = text[3:].strip()
         if not question:
-            await self.api.send_group_message(
+            await self.api.post_group_message(
                 group_id, "请指定要删除的问题，格式：删问答+问题内容"
             )
             return
         if not answer_manager.has_answer(question):
-            await self.api.send_group_message(group_id, "未找到该问题")
+            await self.api.post_group_message(group_id, "未找到该问题")
             return
         if answer_manager.delete_answer(question):
-            await self.api.send_group_message(
+            await self.api.post_group_message(
                 group_id, f"问答已删除喵～\n问：{question}"
             )
         else:
-            await self.api.send_group_message(group_id, "问答删除保存失败，请稍后重试喵～")
+            await self.api.post_group_message(group_id, "问答删除保存失败，请稍后重试喵～")
 
     async def _list_all_answers(self, group_id: int, uid: str) -> None:
         """列出所有问答"""
         if uid in self._blacklist:
-            await self.api.send_group_message(group_id, "你没有权限查看问答")
+            await self.api.post_group_message(group_id, "你没有权限查看问答")
             return
         if not answer_manager.precise_data and not answer_manager.fuzzy_data:
-            await self.api.send_group_message(group_id, "还没有任何问答记录")
+            await self.api.post_group_message(group_id, "还没有任何问答记录")
             return
 
         parts: list[str] = []
@@ -280,33 +289,38 @@ class RqhWendaPlugin(PluginBase):
                 parts.append(f"[模糊] 问：{q}\n答：{a}")
 
         total = len(answer_manager.precise_data) + len(answer_manager.fuzzy_data)
-        await self.api.send_group_message(
+        await self.api.post_group_message(
             group_id, f"当前问答列表（共{total}条）：\n" + "\n".join(parts)
         )
 
     async def _list_random_answers(self, group_id: int, uid: str) -> None:
         """随机列出部分问答"""
         if uid in self._blacklist:
-            await self.api.send_group_message(group_id, "你没有权限查看问答")
+            await self.api.post_group_message(group_id, "你没有权限查看问答")
             return
         with answer_manager.lock:
             data = [("精确", q, a) for q, a in answer_manager.precise_data.items()]
             data.extend(("模糊", q, a) for q, a in answer_manager.fuzzy_data.items())
         if not data:
-            await self.api.send_group_message(group_id, "还没有任何问答记录")
+            await self.api.post_group_message(group_id, "还没有任何问答记录")
             return
         sample = random.sample(data, min(10, len(data)))
         lines = [f"[{kind}] 问：{q}\n答：{a}" for kind, q, a in sample]
-        await self.api.send_group_message(group_id, "随机选取的问答：\n" + "\n".join(lines))
+        await self.api.post_group_message(group_id, "随机选取的问答：\n" + "\n".join(lines))
 
     async def _clear_all_answers(self, group_id: int, uid: str) -> None:
         """清空所有问答"""
         if uid in self._blacklist:
-            await self.api.send_group_message(group_id, "你没有权限清空问答")
+            await self.api.post_group_message(group_id, "你没有权限清空问答")
             return
         if uid not in self._admins:
+            await self.api.post_group_message(group_id, "你没有权限清空问答")
             return
         if answer_manager.clear_all_answers():
-            await self.api.send_group_message(group_id, "问答已清空")
+            await self.api.post_group_message(group_id, "问答已清空")
         else:
-            await self.api.send_group_message(group_id, "清空问答失败")
+            await self.api.post_group_message(group_id, "清空问答失败")
+
+
+# 向后兼容别名：本仓早期类名为小写 rqhwenda
+rqhwenda = RqhWendaPlugin

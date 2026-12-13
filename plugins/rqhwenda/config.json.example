@@ -1,6 +1,6 @@
 {
-  "admin_users": [
-    "在此填写可以进行问答管理的 QQ 号"
-  ],
-  "blacklist": []
+    "admin_users": [
+        "123456789"
+    ],
+    "blacklist": []
 }
