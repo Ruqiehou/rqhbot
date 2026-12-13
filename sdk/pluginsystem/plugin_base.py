@@ -428,6 +428,26 @@ class PluginBase:
 
         return {}
 
+    async def reload_config(
+        self, config_name: str = "config.json", bot: Any | None = None
+    ) -> PluginConfig:
+        """强制刷新配置缓存并重新读取文件
+
+        当插件或用户修改了磁盘上的配置文件后调用，可立即生效，
+        无需等待 TTL 过期。
+
+        Args:
+            config_name: 配置文件名
+            bot: 兼容旧接口，已废弃，可忽略
+
+        Returns:
+            重新读取后的配置字典
+        """
+        cache_key: str = f"{self.name}_{config_name}"
+        self._config_cache.pop(cache_key, None)
+        self._config_cache_time.pop(cache_key, None)
+        return await self.load_config(config_name, bot)
+
     async def save_config(
         self,
         config: PluginConfig,

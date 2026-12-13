@@ -1,6 +1,6 @@
 """
 QQ 表情 ID → 名称映射
-数据来源: OneBot / NapCat 标准表情配置
+数据来源: OneBot 11 标准表情配置
 """
 from __future__ import annotations
 
