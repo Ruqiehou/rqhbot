@@ -654,10 +654,7 @@ class WeeklyArchiver:
     def archive_current_week(self) -> tuple[bool, str]:
         """归档当前周的数据"""
         current_date = datetime.now()
-        current_week_start = current_date - timedelta(days=current_date.weekday())
-        _iso_year, _iso_week, _ = current_week_start.isocalendar()
-        week_end = current_week_start + timedelta(days=6)
-        f"{current_week_start.strftime('%Y-%m-%d')} 至 {week_end.strftime('%Y-%m-%d')}"
+        # 周标识统一由 archive_for_week() 内部按 ISO 周解析，这里只需当日日期
         identifier = current_date.strftime("%Y-%m-%d")
         return self.archive_for_week(identifier)
 
