@@ -28,6 +28,8 @@ def _make_plugin(tmp_path, monkeypatch) -> PintuPlugin:
     temp_dir = tmp_path / "temp"
     temp_dir.mkdir()
     monkeypatch.setattr(pintu_main, "TEMP_DIR", temp_dir)
+    # 累计分写入走全局 config，测试里屏蔽掉，避免污染真实 plugins/pintu/config.json
+    monkeypatch.setattr(pintu_main, "add_total_score", lambda *args, **kwargs: 0)
     plugin = PintuPlugin()
     plugin.api = MagicMock()
     plugin.api.send_group_message = AsyncMock(return_value={"status": "ok"})
