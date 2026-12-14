@@ -79,7 +79,8 @@ snowluma:
 
 | 插件 | 功能 | 数据存储 |
 |------|------|----------|
-| rqhmain | 综合（运势/天气/新闻/随机图/IP 查询） | 静态 JSON 资源 |
+| rqhmain | 运势、天气、新闻 | 静态 JSON 资源 |
+| life | 数字转中文、文字转图、IP 查询、字母拼图 | 字母素材、临时图片 |
 | rqhwenda | 关键词问答（精确/模糊匹配、管理员与黑名单、防抢词、回复截断） | JSON |
 | tools | 查词 / 粗查 / 数字转写 / 搜索 | `data/dictionary.json` |
 | search | DuckDuckGo 关键词搜索 | 无 |
@@ -198,7 +199,8 @@ snowluma:
 | diary | Themed diary with date/keyword/topic queries | plugin `data/` JSONL |
 | checkin | Group check-in with streaks / leaderboard | plugin `data/` JSON |
 | token_stats | Token usage stats by model/date | reads JSONL ledger |
-| rqhmain | Misc (horoscope/weather/news/image/IP) | static JSON resources |
+| rqhmain | Horoscope, weather, news | static JSON resources |
+| life | Chinese numerals, text to image, IP lookup, alphabet collage | letter assets, temporary images |
 | rqhwenda | Keyword auto-reply (precise/fuzzy match, admins & blacklist, skip-prefix guard, reply truncation) | JSON |
 | tools | Dictionary / lookup / number-to-Chinese / search | `data/dictionary.json` |
 | search | DuckDuckGo search | none |
