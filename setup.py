@@ -38,6 +38,7 @@ setup(
         "PyYAML>=6.0",
         "python-dotenv>=1.0",
         "requests>=2.32",
+        "httpx>=0.27.0",
         "aiohttp>=3.11",
         "packaging>=23.0",
         "Pillow>=9.0",

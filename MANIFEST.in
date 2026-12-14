@@ -12,6 +12,8 @@ recursive-include plugins *.json *.md *.txt *.jpg *.jpeg *.png *.bmp *.webp
 recursive-exclude plugins */config.json */speech_config.json
 # 排除运行时/用户数据（rqhmain 字谜用户保存的图片，代码未引用）
 prune plugins/rqhmain/zm/saves
+prune plugins/life/zm/saves
+prune plugins/life/temp
 
 # 排除缓存与残留文件
 global-exclude __pycache__ *.py[cod] *.pyo *.0 *.suf
