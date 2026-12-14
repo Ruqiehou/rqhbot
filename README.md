@@ -3,7 +3,7 @@
 <div align="center">
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)
-![Version](https://img.shields.io/badge/Version-3.9.0-orange.svg)
+![Version](https://img.shields.io/badge/Version-4.0.0-orange.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![OneBot](https://img.shields.io/badge/OneBot-11-00b894.svg)
 ![NapCat](https://img.shields.io/badge/NapCat-supported-6c5ce7.svg)
@@ -23,7 +23,7 @@
 
 ```
 run.py
- └── sdk  3.9.0 (协议 / 插件 / 配置)
+ └── sdk  4.0.0 (协议 / 插件 / 配置)
       └── plugins/  21 个插件
 ```
 
@@ -156,7 +156,7 @@ pip install .
 
 ```
 run.py
- └── sdk  3.9.0 (protocol / plugins / config)
+ └── sdk  4.0.0 (protocol / plugins / config)
       └── plugins/  21 plugins
 ```
 
@@ -251,6 +251,6 @@ pip install .
 
 <div align="center">
 
-**RqhBot v3.9.0**
+**RqhBot v4.0.0**
 
 </div>

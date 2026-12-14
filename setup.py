@@ -17,7 +17,7 @@ README = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
 
 setup(
     name="rqhbot",
-    version="3.9.0",
+    version="4.0.0",
     description="基于 OneBot 11 协议的 Python QQ 机器人开发框架，支持 NapCat / SnowLuma 等多后端",
     long_description=README,
     long_description_content_type="text/markdown",

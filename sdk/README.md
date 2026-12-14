@@ -195,7 +195,7 @@ class HelloPlugin(PluginBase):
 
 ## 📋 版本信息
 
-- **当前版本**: 3.9.0
+- **当前版本**: 4.0.0
 - **最后更新**: 2026-11-09
 - **Python 要求**: >= 3.10
 - **依赖库**: websockets, aiohttp, PyYAML, python-dotenv, requests, packaging, typing_extensions
