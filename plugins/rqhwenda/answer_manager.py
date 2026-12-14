@@ -157,6 +157,9 @@ class AnswerManager:
             items = list(self.fuzzy_data.items())
         for question, answer in items:
             question_lower = question.lower()
+            # 单字模糊词会命中几乎任何句子（"的""我"之类），只接受长度 >= 2 的关键词
+            if len(question_lower.strip()) < 2:
+                continue
             question_processed = self._preprocess_text(question_lower)
             score = 0
             if question_processed == text_processed or question_lower == text_lower:

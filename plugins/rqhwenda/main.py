@@ -32,6 +32,28 @@ HELP_TEXT = """【问答插件使用说明】
 
 _COMMAND_PREFIXES = ("精确问", "模糊问", "修改", "删问答", "列出", "清空", "问答帮助")
 
+# 其它插件的命令前缀：命中则不做问答匹配，避免抢词
+# （模糊答案是"文本包含问题即回复"，若不设这道闸，日记/搜索/词云等命令
+#  一旦撞上某个问题就会同时吐出问答答案）
+SKIP_PREFIXES = (
+    # 统计与记录
+    "日记", "查日记", "搜索日记", "日记主题", "群总结", "词云", "用量", "token",
+    "签到", "打卡", "注册", "我的发言", "发言", "历史",
+    # 娱乐
+    "吃什么", "吃啥", "拼图", "修仙", "开灵", "打坐", "突破", "挑战", "飞升",
+    "运势", "占卜", "字母拼图", "文字转图", "转中文",
+    # 工具
+    "搜索", "网页", "截图", "文件", "发文件", "邮件", "插件", "工作区",
+    "写文件", "读文件", "qoder", "Qoder", "查词", "粗查", "转写", "爬",
+    # 帮助类（各插件的 xxx帮助 / 兼容旧斜杠命令）
+    "帮助", "/help", "/startgame", "/endgame", "/resetpuzzle", "/puzzle",
+    "/score", "/myscore", "/ranking", "/hint",
+)
+
+# 回复长度上限：单条答案防止刷屏；列表输出单独放宽
+MAX_REPLY_LEN = 500
+MAX_LIST_LEN = 1500
+
 
 # ==================== 插件类 ====================
 
@@ -46,9 +68,9 @@ class RqhWendaPlugin(PluginBase):
     def __init__(self) -> None:
         super().__init__()
         self.name = "rqhwenda"
-        self.version = "3.1.0"
+        self.version = "3.2.0"
         self.author = "Rqh"
-        self.description = "群内关键字自动问答插件，支持精确匹配和模糊匹配"
+        self.description = "群内关键字自动问答：精确/模糊匹配、管理员与黑名单权限、防抢词、回复截断、增删改即时落盘"
         # 权限集合：默认空，由 on_load() 从插件配置读取；
         # 不在代码里硬编码任何 QQ 号（避免把作者账号带进公开仓库）
         self._admins: set[str] = set()
@@ -117,14 +139,17 @@ class RqhWendaPlugin(PluginBase):
         if not text.startswith(_COMMAND_PREFIXES):
             if uid in self._blacklist:
                 return
+            # 其它插件的命令（日记/搜索/词云…）不抢词
+            if text.startswith(SKIP_PREFIXES):
+                return
             # 先精确匹配，再模糊匹配
             answer = answer_manager.search_precise(text)
             if answer:
-                await self.api.post_group_message(group_id, answer)
+                await self.api.post_group_message(group_id, self._clip(answer, MAX_REPLY_LEN))
                 return
             answer = answer_manager.search_fuzzy(text)
             if answer:
-                await self.api.post_group_message(group_id, answer)
+                await self.api.post_group_message(group_id, self._clip(answer, MAX_REPLY_LEN))
             return
 
         # ---- 命令分支 ----
@@ -290,7 +315,8 @@ class RqhWendaPlugin(PluginBase):
 
         total = len(answer_manager.precise_data) + len(answer_manager.fuzzy_data)
         await self.api.post_group_message(
-            group_id, f"当前问答列表（共{total}条）：\n" + "\n".join(parts)
+            group_id,
+            self._clip(f"当前问答列表（共{total}条）：\n" + "\n".join(parts), MAX_LIST_LEN),
         )
 
     async def _list_random_answers(self, group_id: int, uid: str) -> None:
@@ -306,7 +332,9 @@ class RqhWendaPlugin(PluginBase):
             return
         sample = random.sample(data, min(10, len(data)))
         lines = [f"[{kind}] 问：{q}\n答：{a}" for kind, q, a in sample]
-        await self.api.post_group_message(group_id, "随机选取的问答：\n" + "\n".join(lines))
+        await self.api.post_group_message(
+            group_id, self._clip("随机选取的问答：\n" + "\n".join(lines), MAX_LIST_LEN)
+        )
 
     async def _clear_all_answers(self, group_id: int, uid: str) -> None:
         """清空所有问答"""
@@ -320,6 +348,15 @@ class RqhWendaPlugin(PluginBase):
             await self.api.post_group_message(group_id, "问答已清空")
         else:
             await self.api.post_group_message(group_id, "清空问答失败")
+
+    # ==================== 工具 ====================
+
+    @staticmethod
+    def _clip(text: str, limit: int) -> str:
+        """超长截断：答案可能非常长，不截断会刷屏或被平台拒发"""
+        if len(text) > limit:
+            return text[:limit] + "……"
+        return text
 
 
 # 向后兼容别名：本仓早期类名为小写 rqhwenda

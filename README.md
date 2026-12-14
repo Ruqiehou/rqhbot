@@ -54,7 +54,7 @@ snowluma:
 - SnowLuma 支持 `instances` 多实例配置，启动前可用 `config_manager.adapter.select_instance()` 交互式切换
 - 新增后端只需在 `sdk/adapter/backends.py` 的 `BACKENDS` 注册一项，其余代码无需改动
 
-## 21 个插件
+## 20 个插件
 
 ### 游戏与娱乐
 
@@ -63,7 +63,6 @@ snowluma:
 | rqhshen | 修仙游戏（开灵/打坐/突破/排行榜） | JSON |
 | pintu | 九宫格拼图游戏 | 内存 |
 | eat | 今天吃什么（按时段随机推荐） | 静态 `dishes.json` |
-| qna | 本地问答库（精确/模糊匹配） | 插件 `data/` JSON |
 
 ### 群聊统计
 
@@ -81,7 +80,7 @@ snowluma:
 | 插件 | 功能 | 数据存储 |
 |------|------|----------|
 | rqhmain | 综合（运势/天气/新闻/随机图/IP 查询） | 静态 JSON 资源 |
-| rqhwenda | 群内关键字自动问答 | JSON |
+| rqhwenda | 关键词问答（精确/模糊匹配、管理员与黑名单、防抢词、回复截断） | JSON |
 | tools | 查词 / 粗查 / 数字转写 / 搜索 | `data/dictionary.json` |
 | search | DuckDuckGo 关键词搜索 | 无 |
 | webpage | 抓取网页标题与正文 | 无 |
@@ -186,14 +185,13 @@ snowluma:
 - Priority: explicit args > `config.yaml` (current backend) > `ONEBOT_WS_URL` / `ONEBOT_ACCESS_TOKEN` (legacy `NAPCAT_*` fallback) > backend default
 - SnowLuma supports multi-instance config via `instances`, switchable with `config_manager.adapter.select_instance()`
 
-### 21 Plugins
+### 20 Plugins
 
 | Plugin | Description | Storage |
 |--------|-------------|---------|
 | rqhshen | Cultivation game | JSON |
 | pintu | Jigsaw puzzle game | In-memory |
 | eat | Random meal picker | static `dishes.json` |
-| qna | Local Q&A library | plugin `data/` JSON |
 | rqhspeech | Message stats / leaderboards / check-in | JSON files |
 | group_summary | Group chat summary & user style report | JSONL |
 | analysis | Group word cloud (from group_summary) | reuses group_summary data |
@@ -201,7 +199,7 @@ snowluma:
 | checkin | Group check-in with streaks / leaderboard | plugin `data/` JSON |
 | token_stats | Token usage stats by model/date | reads JSONL ledger |
 | rqhmain | Misc (horoscope/weather/news/image/IP) | static JSON resources |
-| rqhwenda | Keyword auto-reply | JSON |
+| rqhwenda | Keyword auto-reply (precise/fuzzy match, admins & blacklist, skip-prefix guard, reply truncation) | JSON |
 | tools | Dictionary / lookup / number-to-Chinese / search | `data/dictionary.json` |
 | search | DuckDuckGo search | none |
 | webpage | Fetch page title and body | none |

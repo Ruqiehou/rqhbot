@@ -1,7 +1,7 @@
 {
     "name": "rqhwenda",
-    "version": "3.1.0",
-    "description": "群内关键字自动问答：精确/模糊匹配、管理员与黑名单权限、增删改即时落盘",
+    "version": "3.2.0",
+    "description": "群内关键字自动问答：精确/模糊匹配、管理员与黑名单权限、防抢词、回复截断、增删改即时落盘",
     "author": "Rqh",
     "enabled": true,
     "priority": 100,
