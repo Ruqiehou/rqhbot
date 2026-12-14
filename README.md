@@ -70,7 +70,7 @@ snowluma:
 |------|------|----------|
 | rqhspeech | 发言统计 / 日周月榜 / 每日签到 | JSON 文件 |
 | group_summary | 群聊总结与用户风格报告 | JSONL |
-| analysis | 群词云（基于群总结记录） | 复用 group_summary 数据 |
+| analysis | 群词云（文本榜 + `词云图` 出图） | 复用 group_summary 数据 |
 | diary | 主题日记（自动记录 + 按日期/关键词/主题查询） | 插件 `data/` JSONL |
 | checkin | 群打卡（连续天数 / 排行榜） | 插件 `data/` JSON |
 | token_stats | Token 用量统计（按模型/日期汇总） | 读取 JSONL 账本 |
@@ -194,7 +194,7 @@ snowluma:
 | eat | Random meal picker | static `dishes.json` |
 | rqhspeech | Message stats / leaderboards / check-in | JSON files |
 | group_summary | Group chat summary & user style report | JSONL |
-| analysis | Group word cloud (from group_summary) | reuses group_summary data |
+| analysis | Group word cloud (text ranking + `词云图` image) | reuses group_summary data |
 | diary | Themed diary with date/keyword/topic queries | plugin `data/` JSONL |
 | checkin | Group check-in with streaks / leaderboard | plugin `data/` JSON |
 | token_stats | Token usage stats by model/date | reads JSONL ledger |

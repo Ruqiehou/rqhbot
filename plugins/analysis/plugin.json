@@ -1,10 +1,10 @@
 {
   "name": "analysis",
-  "version": "2.0.0",
-  "description": "群词云：基于群总结发言记录的高频词文本榜",
+  "version": "2.1.0",
+  "description": "群词云：基于群总结发言记录的高频词文本榜与词云图",
   "author": "rqh",
   "enabled": true,
-  "priority": 91,
+  "priority": 65,
   "dependencies": [],
   "python_requires": ">=3.10"
 }

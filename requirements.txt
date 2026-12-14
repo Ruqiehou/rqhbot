@@ -5,7 +5,7 @@ python-dotenv>=1.0
 requests>=2.32
 aiohttp>=3.11
 packaging>=23.0
-Pillow>=9.0      # pintu 插件图片处理（plugin.json 声明 Pillow>=9.0）
+Pillow>=9.0      # 图片处理（pintu 拼图 / analysis 词云图）
 watchdog>=4.0    # 插件热重载的文件监控（缺失时自动降级为手动重载）
 typing_extensions>=4.6  # Python 3.10 下回退 typing.Self
 
